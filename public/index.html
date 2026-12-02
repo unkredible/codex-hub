@@ -82,6 +82,24 @@
       </div>
     </main>
   </div>
+  <dialog id="setup-dialog" aria-labelledby="setup-title" aria-describedby="setup-description">
+    <form id="setup-form">
+      <div class="dialog-title">
+        <h2 id="setup-title" data-i18n="Configura Codex Hub">Set up Codex Hub</h2>
+      </div>
+      <p id="setup-description" data-i18n="Scegli la cartella che contiene i tuoi progetti.">Choose the folder that contains your projects.</p>
+      <label class="setup-folder-label" for="setup-root" data-i18n="Cartella principale">Projects folder</label>
+      <div class="folder-picker">
+        <input id="setup-root" type="text" required spellcheck="false" autocomplete="off">
+        <button id="browse-setup-root" type="button" class="button secondary" data-i18n="Sfoglia…">Browse…</button>
+      </div>
+      <p id="setup-error" class="error" role="alert"></p>
+      <div class="setup-footer">
+        <p id="setup-codex" role="status"></p>
+        <button id="complete-setup" type="submit" class="button primary" data-i18n="Apri la libreria">Open library</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="create-project-dialog" aria-labelledby="create-project-title" aria-describedby="create-project-root">
     <form id="create-project-form">
       <div class="dialog-title">
@@ -151,7 +169,10 @@
           </div>
         </div>
         <label class="settings-folder-label" for="root-input" data-i18n="Cartella principale">Projects folder</label>
-        <input id="root-input" type="text" required spellcheck="false" placeholder="C:\Codex">
+        <div class="folder-picker">
+          <input id="root-input" type="text" required spellcheck="false">
+          <button id="browse-settings-root" type="button" class="button secondary" data-i18n="Sfoglia…">Browse…</button>
+        </div>
         <div id="root-preview" class="migration" hidden>
           <p id="migration-summary"></p>
           <label><input id="reconnect" type="checkbox" checked> <span data-i18n="Ricollega le corrispondenze e conserva preferiti, stato e chat">Reconnect matching projects and keep pins, status, and chats</span></label>

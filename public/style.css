@@ -307,11 +307,17 @@ select:focus option { background: var(--panel); color: var(--text); }
 .button.danger:hover:not(:disabled) { background: var(--warm); }
 
 dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--panel-radius); width: min(94vw, 500px); padding: 24px; }
-dialog::backdrop { background: #33130c8c; }
+dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .dialog-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 20px; }
 .dialog-title h2 { font: 650 27px var(--display); letter-spacing: -.045em; }
 dialog label { display: block; }
 dialog input[type=text] { margin-top: 7px; width: 100%; }
+.folder-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: 8px; margin-top: 7px; }
+.folder-picker input[type=text] { margin: 0; }
+.setup-folder-label { margin-top: 20px; }
+.setup-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; border-top: 1px solid var(--line); margin-top: 20px; padding-top: 14px; }
+#setup-codex { color: var(--muted); font-size: 12px; }
+#setup-codex.detected { color: var(--green); }
 #settings-dialog { width: min(94vw, 510px); padding: clamp(16px, 4vw, 28px); }
 #settings-dialog .dialog-title { margin-bottom: 24px; }
 .settings-section { border-top: 1px solid var(--line); padding-block: 15px 3px; }

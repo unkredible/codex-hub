@@ -4,9 +4,9 @@ Codex Hub is an independent Windows project manager for the Codex desktop app. I
 
 ## Run on Windows
 
-1. Install the Codex desktop app. Codex Hub uses its local `codex.exe app-server` to read indexed chats and update Codex project entries. Use Node.js 22 or later if the runtime bundled with Codex is unavailable.
+1. Install the Codex desktop app to use chat and sidebar integration. Codex Hub automatically looks for `codex.exe` on your PATH and in the Windows app package. Use Node.js 22 or later if the runtime bundled with Codex is unavailable.
 2. Clone or download this repository and double-click **Avvia Codex Hub.vbs**. This opens Codex Hub without a terminal. **Avvia Codex Hub.cmd** also shows the local URL and diagnostic output in a terminal.
-3. Open **Settings** to choose your projects folder. The initial path is `C:\Codex`.
+3. On first launch, click **Browse** and choose the parent folder that contains your projects, then click **Open library**. You can also paste a folder path. If Codex is missing, the folder library still opens. After installing Codex, click **Refresh** to detect it again.
 
 The basic launcher opens Microsoft Edge in app mode. To use the optional title-bar-free window, install the WebView2 Runtime and download the [Microsoft WebView2 SDK package](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4370.26). From PowerShell, run:
 
@@ -29,4 +29,4 @@ The library stays on this computer. Codex Hub serves the interface on loopback a
 
 ## Italiano
 
-Avvia **Avvia Codex Hub.vbs** e vai in **Settings → Language → Italiano**. Nelle impostazioni puoi anche scegliere i giorni di **Attività recenti**, il colore dell’app e la cartella dei progetti. Per avviarlo con Windows, crea un collegamento al file VBS nella cartella **Esecuzione automatica** del tuo account.
+Avvia **Avvia Codex Hub.vbs** e al primo avvio scegli la cartella che contiene i tuoi progetti. Codex viene rilevato in automatico. Vai in **Settings → Language → Italiano** per cambiare lingua. Nelle impostazioni puoi scegliere anche i giorni di **Attività recenti** e il colore dell’app. Per avviarlo con Windows, crea un collegamento al file VBS nella cartella **Esecuzione automatica** del tuo account.

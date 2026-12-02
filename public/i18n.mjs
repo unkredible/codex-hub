@@ -1,4 +1,12 @@
 const english = {
+  'Configura Codex Hub': 'Set up Codex Hub',
+  'Scegli la cartella che contiene i tuoi progetti.': 'Choose the folder that contains your projects.',
+  'Scegli la cartella dei progetti': 'Choose the projects folder',
+  'Sfoglia…': 'Browse…',
+  'Apri la libreria': 'Open library',
+  'Codex rilevato': 'Codex detected',
+  'Codex non rilevato. Puoi comunque aprire la libreria.': 'Codex was not found. You can still open the library.',
+  'Selezione cartella non disponibile. Inserisci il percorso a mano.': 'The folder picker is unavailable. Enter the path manually.',
   'Attività recenti': 'Recent activity',
   'Tutti i progetti': 'All projects',
   'Viste progetto': 'Project views',

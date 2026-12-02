@@ -7,13 +7,12 @@ import { mkdir, readFile, readdir, realpath, rename, rm, stat, writeFile } from 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { listChats, withCodexProjects } from './codex.mjs';
+import { detectCodex, listChats, withCodexProjects } from './codex.mjs';
 import { folderName } from './public/project-name.mjs';
 import { translate } from './public/i18n.mjs';
 import { themes, validTheme } from './public/themes.mjs';
 
 const exec = promisify(execFile);
-const defaultRoot = path.normalize('C:/Codex');
 const stateFile = process.env.CODEX_HUB_STATE ||
   path.join(process.env.LOCALAPPDATA, 'Codex Hub', 'catalogo.json');
 const instanceFile = stateFile + '.instance';
@@ -52,7 +51,7 @@ try {
   state = JSON.parse(await readFile(stateFile, 'utf8'));
 } catch (error) {
   if (error.code !== 'ENOENT') throw error;
-  state = { root: defaultRoot, catalogs: {} };
+  state = { root: '', catalogs: {} };
 }
 
 class RequestError extends Error {
@@ -72,6 +71,7 @@ async function directories(folder) {
 }
 
 async function scan(root, imports = {}) {
+  if (!root) return [];
   const main = await directories(root);
   const projects = main.filter((entry) => !Object.hasOwn(legacyFolders, entry.name.toUpperCase()))
     .map((entry) => ({ relative: entry.name, initialStatus: 'active' }));
@@ -97,6 +97,32 @@ async function resolveRoot(input) {
     if ((await stat(resolved)).isDirectory()) return resolved;
   } catch {}
   throw new RequestError('La cartella non è accessibile.');
+}
+
+async function chooseProjectsFolder() {
+  const command = [
+    'Add-Type -AssemblyName System.Windows.Forms',
+    '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
+    '$picker = New-Object System.Windows.Forms.FolderBrowserDialog',
+    '$owner = New-Object System.Windows.Forms.Form',
+    '$owner.TopMost = $true',
+    'if (Test-Path -LiteralPath $env:CODEX_HUB_PICKER_ROOT -PathType Container) { $picker.SelectedPath = $env:CODEX_HUB_PICKER_ROOT }',
+    '$picker.Description = $env:CODEX_HUB_PICKER_TITLE',
+    'try { if ($picker.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) { $picker.SelectedPath } } finally { $picker.Dispose(); $owner.Dispose() }',
+  ].join('; ');
+  try {
+    const { stdout } = await exec('powershell.exe', ['-NoProfile', '-STA', '-Command', command], {
+      windowsHide: true,
+      env: {
+        ...process.env,
+        CODEX_HUB_PICKER_ROOT: state.root || process.env.USERPROFILE,
+        CODEX_HUB_PICKER_TITLE: translate(state.language, 'Scegli la cartella dei progetti'),
+      },
+    });
+    return { path: stdout.trim() };
+  } catch {
+    throw new RequestError('Selezione cartella non disponibile. Inserisci il percorso a mano.');
+  }
 }
 
 let waiting = Promise.resolve();
@@ -209,7 +235,8 @@ async function catalog() {
     delete project.previousPaths;
   }
   return {
-    root, recentDays: state.recentDays ?? 14, language: state.language ?? 'en',
+    root, needsSetup: !root, codexAvailable: !!(await detectCodex()),
+    recentDays: state.recentDays ?? 14, language: state.language ?? 'en',
     theme: state.theme ?? 'orange', mode: state.mode ?? 'light', projects, chatState, rootError,
     supportChat: /^codex:\/\/threads\/[0-9a-f-]{36}$/i.test(supportChat) ? supportChat : undefined,
   };
@@ -284,7 +311,7 @@ function validFolderName(value) {
 }
 
 function checkCatalogRoot(input) {
-  if (typeof input.root !== 'string' || lower(input.root) !== lower(state.root)) {
+  if (!state.root || typeof input.root !== 'string' || lower(input.root) !== lower(state.root)) {
     throw new RequestError('La cartella principale è cambiata. Aggiorna il catalogo e riprova.', 409);
   }
 }
@@ -514,7 +541,11 @@ async function api(url, req) {
     if (route === '/api/rename-project') return renameProject(input);
     if (route === '/api/delete-project') return deleteProject(input);
     if (route === '/api/sync') {
-      const [appearanceSync] = await Promise.all([syncCodexAppearance(), syncChats(input.force === true)]);
+      const executable = await detectCodex(input.force === true);
+      const [appearanceSync] = await Promise.all([
+        executable ? syncCodexAppearance() : { matched: 0, updated: 0, failed: 0 },
+        syncChats(input.force === true),
+      ]);
       return { ...await catalog(), appearanceSync };
     }
     if (route === '/api/project') {
@@ -542,7 +573,9 @@ async function api(url, req) {
       const result = await rootChange(input, state);
       return { changed: result.changed, matches: result.matched.length, total: result.entries.length };
     }
+    if (route === '/api/choose-folder') return chooseProjectsFolder();
     if (route === '/api/settings') {
+      const needsSetup = !state.root;
       let rootChanged = false;
       await changeState(async (next) => {
         if (Object.hasOwn(input, 'language')) {
@@ -583,7 +616,7 @@ async function api(url, req) {
         }
         next.root = result.root;
       });
-      if (!rootChanged) return catalog();
+      if (!rootChanged || needsSetup) return catalog();
       const appearanceSync = await syncCodexAppearance();
       return { ...await catalog(), appearanceSync };
     }

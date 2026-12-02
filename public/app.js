@@ -9,6 +9,7 @@ const statusFilter = get('status-filter');
 const list = get('projects');
 const detail = get('detail');
 const dialog = get('settings-dialog');
+const setupDialog = get('setup-dialog');
 const createDialog = get('create-project-dialog');
 const manageDialog = get('manage-project-dialog');
 const newProject = get('new-project');
@@ -256,7 +257,7 @@ function render() {
 
   get('root').replaceChildren(icon('folder'), el('span', '', data.root || t('Cartella principale')));
   get('root').title = data.root || t('Cambia cartella principale');
-  newProject.disabled = !loaded || !!data.rootError;
+  newProject.disabled = !loaded || data.needsSetup || !!data.rootError;
   const days = data.recentDays ?? 14;
   const periodLabel = days === 1 ? t('nelle ultime 24 ore') : t('negli ultimi {days} giorni', { days });
   get('heading').textContent = terms.length ? t('Risultati') : t(views[view]);
@@ -440,6 +441,48 @@ function openSettings() {
   dialog.showModal();
 }
 
+async function browseFolder(button, field, errorLabel) {
+  errorLabel.textContent = '';
+  button.disabled = true;
+  try {
+    const result = await api('/api/choose-folder', {});
+    if (!result.path) return false;
+    field.value = result.path;
+    return true;
+  } catch (error) {
+    errorLabel.textContent = error.message;
+    field.focus();
+    return false;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+const setupRoot = get('setup-root');
+const setupError = get('setup-error');
+const browseSetup = get('browse-setup-root');
+const completeSetup = get('complete-setup');
+
+browseSetup.addEventListener('click', () => browseFolder(browseSetup, setupRoot, setupError));
+setupDialog.addEventListener('cancel', (event) => event.preventDefault());
+get('setup-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (completeSetup.disabled || browseSetup.disabled) return;
+  setupError.textContent = '';
+  completeSetup.disabled = browseSetup.disabled = setupRoot.disabled = true;
+  try {
+    data = await api('/api/settings', { root: setupRoot.value.trim() });
+    setupDialog.close();
+    view = 'all';
+    render();
+    refresh(false);
+  } catch (error) {
+    setupError.textContent = error.message;
+  } finally {
+    completeSetup.disabled = browseSetup.disabled = setupRoot.disabled = false;
+  }
+});
+
 newProject.prepend(icon('plus'));
 newProject.addEventListener('click', () => {
   get('project-name').value = '';
@@ -611,6 +654,10 @@ function saveSettings(change, restore) {
 
 const rootInput = get('root-input');
 const confirmRoot = get('confirm-root');
+const browseSettings = get('browse-settings-root');
+browseSettings.addEventListener('click', async () => {
+  if (await browseFolder(browseSettings, rootInput, get('settings-error'))) previewRoot();
+});
 
 async function previewRoot() {
   const root = rootInput.value.trim();
@@ -643,9 +690,9 @@ rootInput.addEventListener('keydown', (event) => {
 confirmRoot.addEventListener('click', async () => {
   const root = rootPreview;
   if (!root || root !== rootInput.value.trim()) return;
-  confirmRoot.disabled = rootInput.disabled = true;
+  confirmRoot.disabled = rootInput.disabled = browseSettings.disabled = true;
   await saveSettings({ root, reconnect: get('reconnect').checked });
-  confirmRoot.disabled = rootInput.disabled = false;
+  confirmRoot.disabled = rootInput.disabled = browseSettings.disabled = false;
   if (data.root === root || !get('settings-error').textContent) {
     rootInput.value = data.root;
     invalidatePreview();
@@ -683,7 +730,7 @@ query.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') list.querySelector('.project')?.click();
 });
 document.addEventListener('keydown', (event) => {
-  if (dialog.open || createDialog.open || manageDialog.open) return;
+  if (setupDialog.open || dialog.open || createDialog.open || manageDialog.open) return;
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault();
     closeDetail();
@@ -722,7 +769,12 @@ try {
   data = await api('/api/catalog');
   loaded = true;
   render();
-  refresh(false);
+  if (data.needsSetup) {
+    const detection = get('setup-codex');
+    detection.classList.toggle('detected', data.codexAvailable);
+    detection.textContent = t(data.codexAvailable ? 'Codex rilevato' : 'Codex non rilevato. Puoi comunque aprire la libreria.');
+    setupDialog.showModal();
+  } else refresh(false);
 } catch (error) {
   startupError = error.message;
   render();
