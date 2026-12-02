@@ -4,6 +4,12 @@ Codex Hub is an independent Windows project manager for the Codex desktop app. I
 
 ## Run on Windows
 
+### Installer
+
+Download and run the Windows x64 setup from [GitHub Releases](https://github.com/unkredible/codex-hub/releases/latest). Open **Codex Hub** from the Start menu and follow the first-run setup to choose your projects folder. The installer includes Node.js and the desktop window and runs for the current Windows user. The Codex desktop app is required for chat and sidebar integration.
+
+### Run from source
+
 1. Install the Codex desktop app to use chat and sidebar integration. Codex Hub automatically looks for `codex.exe` on your PATH and in the Windows app package. Use Node.js 22 or later if the runtime bundled with Codex is unavailable.
 2. Clone or download this repository and double-click **Avvia Codex Hub.vbs**. This opens Codex Hub without a terminal. **Avvia Codex Hub.cmd** also shows the local URL and diagnostic output in a terminal.
 3. On first launch, click **Browse** and choose the parent folder that contains your projects, then click **Open library**. You can also paste a folder path. If Codex is missing, the folder library still opens. After installing Codex, click **Refresh** to detect it again.
@@ -27,6 +33,10 @@ In the desktop window, drag an empty area of the header to move it. Double-click
 
 The library stays on this computer. Codex Hub serves the interface on loopback and stores preferences under `%LOCALAPPDATA%\Codex Hub`. The app uses the local Codex catalog and does not include Codex itself. The icon artwork was generated for this app.
 
+## Build the Windows installer
+
+On x64 Windows, run `installer/Build-Installer.ps1` with the desired version, the path to the Inno Setup 6 compiler (`ISCC.exe`), the [Node.js 24.23.0 x64 ZIP](https://nodejs.org/dist/v24.23.0/node-v24.23.0-win-x64.zip), the [WebView2 SDK package](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4370.26), and an output directory. The script verifies the two dependency archives and builds the setup executable and a SHA-256 checksum file.
+
 ## Italiano
 
-Avvia **Avvia Codex Hub.vbs** e al primo avvio scegli la cartella che contiene i tuoi progetti. Codex viene rilevato in automatico. Vai in **Settings → Language → Italiano** per cambiare lingua. Nelle impostazioni puoi scegliere anche i giorni di **Attività recenti** e il colore dell’app. Per avviarlo con Windows, crea un collegamento al file VBS nella cartella **Esecuzione automatica** del tuo account.
+Scarica l’installer Windows x64 da [GitHub Releases](https://github.com/unkredible/codex-hub/releases/latest) e apri **Codex Hub** dal menu Start. Al primo avvio scegli la cartella che contiene i tuoi progetti. Codex viene rilevato in automatico. Vai in **Settings → Language → Italiano** per cambiare lingua. Nelle impostazioni puoi scegliere anche i giorni di **Attività recenti** e il colore dell’app. Per avviare la versione da sorgente con Windows, crea un collegamento al file **Avvia Codex Hub.vbs** nella cartella **Esecuzione automatica** del tuo account.

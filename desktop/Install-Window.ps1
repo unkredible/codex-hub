@@ -1,10 +1,12 @@
-param([Parameter(Mandatory)][string]$WebViewPackage)
+param(
+    [Parameter(Mandatory)][string]$WebViewPackage,
+    [string]$Destination = (Join-Path $env:LOCALAPPDATA 'Codex Hub\Desktop')
+)
 
 $ErrorActionPreference = 'Stop'
 $architecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()
 $framework = if ($architecture -eq 'x86') { 'Framework' } else { 'Framework64' }
 $compiler = Join-Path $env:SystemRoot "Microsoft.NET\$framework\v4.0.30319\csc.exe"
-$destination = Join-Path $env:LOCALAPPDATA 'Codex Hub\Desktop'
 New-Item -ItemType Directory -Path $destination -Force | Out-Null
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem

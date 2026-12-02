@@ -695,8 +695,11 @@ function showHub(origin, secret) {
   const url = `${origin}/#${secret}`;
   console.log(`Codex Hub · ${url}`);
   if (!followWindows) return;
-  const desktop = path.join(process.env.LOCALAPPDATA, 'Codex Hub', 'Desktop', 'CodexHubWindow.exe');
-  if (existsSync(desktop)) {
+  const desktop = [
+    path.join(hubFolder, 'desktop', 'runtime', 'CodexHubWindow.exe'),
+    path.join(process.env.LOCALAPPDATA, 'Codex Hub', 'Desktop', 'CodexHubWindow.exe'),
+  ].find(existsSync);
+  if (desktop) {
     const app = spawn(desktop, [url], { detached: true, stdio: 'ignore' });
     app.on('error', () => showInEdge(url));
     app.on('exit', (code) => { if (code) showInEdge(url); });
