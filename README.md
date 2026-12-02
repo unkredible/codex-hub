@@ -1,2 +1,32 @@
-# codex-hub
-An independent Windows project and chat manager for Codex.
+# Codex Hub
+
+Codex Hub is an independent Windows project manager for the Codex desktop app. It lists local project folders, reconnects you to recent chats, and keeps project status and pins in one place.
+
+## Run on Windows
+
+1. Install the Codex desktop app. Codex Hub uses its local `codex.exe app-server` to read indexed chats and update Codex project entries. Use Node.js 22 or later if the runtime bundled with Codex is unavailable.
+2. Clone or download this repository and double-click **Avvia Codex Hub.vbs**. This opens Codex Hub without a terminal. **Avvia Codex Hub.cmd** also shows the local URL and diagnostic output in a terminal.
+3. Open **Settings** to choose your projects folder. The initial path is `C:\Codex`.
+
+The basic launcher opens Microsoft Edge in app mode. To use the optional title-bar-free window, install the WebView2 Runtime and download the [Microsoft WebView2 SDK package](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4370.26). From PowerShell, run:
+
+```powershell
+& .\desktop\Install-Window.ps1 -WebViewPackage 'C:\path\to\microsoft.web.webview2.1.0.4370.26.nupkg'
+```
+
+In the desktop window, drag an empty area of the header to move it. Double-click the same area to maximize or restore it. Press **Alt+F4** to close. To launch at sign-in, add a shortcut to **Avvia Codex Hub.vbs** in your Windows Startup folder.
+
+## Everyday use
+
+- **New project** creates a lowercase folder with hyphens in place of spaces and opens a new Codex chat there.
+- **Recent activity** shows active and LTS projects, plus pinned paused projects, with chat activity during the period set in **Settings**. The initial period is 14 days.
+- **Ctrl+K** searches the complete library, including archived projects. **Enter** opens the first result.
+- Change a project's status inline. Codex Hub assigns a color to registered Codex projects and uses a palette icon for Portfolio. Codex displays the changes when its sidebar rereads the project list.
+- Rename a project from its row. **Delete from disk** is in the project details and requires typing the exact folder name. Deletion is permanent.
+- In **Settings**, choose **English** or **Italiano**. Pick one of seven color swatches to change the gradient, highlights, and app icon, then choose Light or Dark. Preferences save automatically. A projects folder change asks for confirmation because it can reconnect projects and chats.
+
+The library stays on this computer. Codex Hub serves the interface on loopback and stores preferences under `%LOCALAPPDATA%\Codex Hub`. The app uses the local Codex catalog and does not include Codex itself. The icon artwork was generated for this app.
+
+## Italiano
+
+Avvia **Avvia Codex Hub.vbs** e vai in **Settings → Language → Italiano**. Nelle impostazioni puoi anche scegliere i giorni di **Attività recenti**, il colore dell’app e la cartella dei progetti. Per avviarlo con Windows, crea un collegamento al file VBS nella cartella **Esecuzione automatica** del tuo account.

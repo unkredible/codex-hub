@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#590b08">
+  <link id="hub-favicon" rel="icon" href="/icons/orange.png">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+  <title>Codex Hub</title>
+</head>
+<body>
+  <template id="rename-icon">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M0 19v5h5L19.5 9.5l-5-5L0 19Zm16-16 2.1-2.1a1.6 1.6 0 0 1 2.3 0l3 3a1.6 1.6 0 0 1 0 2.3l-2.1 2.1L16 3ZM9 24l5.2-5.3H24V24Z" fill="currentColor"/>
+    </svg>
+  </template>
+  <div class="workspace">
+    <header class="top">
+      <div class="brand"><img id="hub-mark" src="/icons/orange.png" width="38" height="38" alt=""> <strong>Codex Hub</strong></div>
+      <nav id="views" class="nav-list" aria-label="Project views" data-i18n-aria-label="Viste progetto"></nav>
+      <div class="top-actions">
+        <button id="sync" class="button secondary" type="button"></button>
+        <button id="settings" class="icon-button" type="button" title="Settings" data-i18n-title="Impostazioni" aria-label="Settings" data-i18n-aria-label="Impostazioni"></button>
+      </div>
+    </header>
+    <main aria-labelledby="heading">
+      <section class="hero">
+        <div class="intro">
+          <h1 id="heading" data-i18n="Attività recenti">Recent activity</h1>
+          <p id="description" data-i18n="Progetti con attività in chat.">Projects with chat activity.</p>
+          <div class="intro-actions">
+            <div class="search">
+              <span id="search-icon" aria-hidden="true"></span>
+              <input id="query" type="search" aria-label="Search projects" data-i18n-aria-label="Cerca progetti" placeholder="Search projects" data-i18n-placeholder="Cerca progetti" autocomplete="off">
+              <kbd>Ctrl K</kbd>
+            </div>
+            <button id="new-project" class="button primary" type="button" disabled><span data-i18n="Nuovo progetto">New project</span></button>
+          </div>
+        </div>
+        <div class="overview">
+          <div class="overview-top">
+            <span data-i18n="Libreria locale">Local library</span>
+            <p id="connection" class="connection" role="status"></p>
+          </div>
+          <p class="library-total"><strong id="library-total">—</strong> <span data-i18n="progetti">projects</span></p>
+          <button id="root" class="location" type="button" title="Change projects folder" data-i18n-title="Cambia cartella principale"></button>
+        </div>
+      </section>
+      <div class="catalog-grid">
+        <section class="catalog panel" aria-label="Project catalog" data-i18n-aria-label="Catalogo progetti">
+          <div class="catalog-header">
+            <div>
+              <h2 data-i18n="Progetti">Projects</h2>
+              <p id="result-count" class="result-count" aria-live="polite"></p>
+            </div>
+            <div class="catalog-actions">
+              <label class="catalog-filter" for="status-filter"><span data-i18n="Stato">Status</span>
+                <select id="status-filter">
+                  <option value="" data-i18n="Tutti">All</option>
+                  <option value="active" data-i18n="Attivo">Active</option>
+                  <option value="lts">LTS</option>
+                  <option value="portfolio">Portfolio</option>
+                  <option value="paused" data-i18n="In pausa">Paused</option>
+                  <option value="archived" data-i18n="Archiviato">Archived</option>
+                </select>
+              </label>
+              <label class="sr-only" for="order" data-i18n="Ordina">Sort</label>
+              <select id="order">
+                <option value="recent" data-i18n="Ultima attività">Last activity</option>
+                <option value="name" data-i18n="Nome A–Z">Name A–Z</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-head label" aria-hidden="true">
+            <span data-i18n="Progetto">Project</span><span data-i18n="Stato">Status</span><span data-i18n="Ultima chat">Last chat</span>
+          </div>
+          <ul id="projects" class="projects" aria-label="Projects" data-i18n-aria-label="Progetti"></ul>
+          <div id="empty" class="empty" hidden></div>
+        </section>
+        <aside id="detail" class="detail panel" aria-label="Project details" data-i18n-aria-label="Scheda progetto" tabindex="-1"></aside>
+      </div>
+    </main>
+  </div>
+  <dialog id="create-project-dialog" aria-labelledby="create-project-title" aria-describedby="create-project-root">
+    <form id="create-project-form">
+      <div class="dialog-title">
+        <h2 id="create-project-title" data-i18n="Nuovo progetto">New project</h2>
+      </div>
+      <label for="project-name" data-i18n="Nome della cartella">Folder name</label>
+      <input id="project-name" type="text" required autofocus maxlength="255" autocomplete="off" spellcheck="false">
+      <p class="create-destination"><span data-i18n="Percorso">Path</span> <code id="create-project-root"></code><code id="create-folder-name"></code></p>
+      <p id="create-project-error" class="error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" id="cancel-project" class="button secondary" data-i18n="Annulla">Cancel</button>
+        <button type="submit" id="create-project" class="button primary" data-i18n="Crea e apri in Codex">Create and open in Codex</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="manage-project-dialog" aria-labelledby="manage-project-title" aria-describedby="manage-project-message">
+    <form id="manage-project-form">
+      <div class="dialog-title"><h2 id="manage-project-title"></h2></div>
+      <p id="manage-project-message"></p>
+      <p class="create-destination"><code id="manage-project-path"></code></p>
+      <label class="manage-name-label" id="manage-project-label" for="manage-project-name"></label>
+      <input id="manage-project-name" type="text" required autofocus maxlength="255" autocomplete="off" spellcheck="false">
+      <p class="create-destination" id="rename-folder-preview" hidden><span data-i18n="Nome cartella">Folder name</span> <code id="rename-folder-name"></code></p>
+      <p id="manage-project-error" class="error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" id="cancel-manage-project" class="button secondary" data-i18n="Annulla">Cancel</button>
+        <button type="submit" id="manage-project-submit" class="button primary"></button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <form id="settings-form">
+      <div class="dialog-title">
+        <h2 id="settings-title" data-i18n="Impostazioni">Settings</h2>
+        <button id="close-settings" type="button" class="icon-button" aria-label="Close settings" data-i18n-aria-label="Chiudi impostazioni"></button>
+      </div>
+      <section class="settings-section" aria-labelledby="appearance-heading">
+        <h3 id="appearance-heading" class="label" data-i18n="Aspetto">Appearance</h3>
+        <fieldset class="settings-row">
+          <legend class="sr-only" data-i18n="Colore">Color</legend>
+          <span aria-hidden="true" data-i18n="Colore">Color</span>
+          <div id="theme" class="swatches"></div>
+        </fieldset>
+        <fieldset class="settings-row">
+          <legend class="sr-only" data-i18n="Modalità">Mode</legend>
+          <span aria-hidden="true" data-i18n="Modalità">Mode</span>
+          <div class="mode-control">
+            <label><input type="radio" name="mode" value="light" checked><span data-i18n="Chiara">Light</span></label>
+            <label><input type="radio" name="mode" value="dark"><span data-i18n="Scura">Dark</span></label>
+          </div>
+        </fieldset>
+        <div class="settings-row">
+          <label for="language" data-i18n="Lingua">Language</label>
+          <select id="language">
+            <option value="en" lang="en">English</option>
+            <option value="it" lang="it">Italiano</option>
+          </select>
+        </div>
+      </section>
+      <section class="settings-section" aria-labelledby="library-heading">
+        <h3 id="library-heading" class="label" data-i18n="Libreria">Library</h3>
+        <div class="settings-row">
+          <label for="recent-days" data-i18n="Periodo di «Attività recenti»">Recent activity period</label>
+          <div class="days-field">
+            <input id="recent-days" type="number" min="1" step="1" required aria-describedby="days-unit">
+            <span id="days-unit" data-i18n="giorni">days</span>
+          </div>
+        </div>
+        <label class="settings-folder-label" for="root-input" data-i18n="Cartella principale">Projects folder</label>
+        <input id="root-input" type="text" required spellcheck="false" placeholder="C:\Codex">
+        <div id="root-preview" class="migration" hidden>
+          <p id="migration-summary"></p>
+          <label><input id="reconnect" type="checkbox" checked> <span data-i18n="Ricollega le corrispondenze e conserva preferiti, stato e chat">Reconnect matching projects and keep pins, status, and chats</span></label>
+          <button type="button" id="confirm-root" class="button primary" data-i18n="Conferma cambio cartella">Confirm folder change</button>
+        </div>
+      </section>
+      <p id="settings-error" class="error" role="alert"></p>
+      <div class="settings-footer">
+        <p id="settings-status" role="status"></p>
+        <a id="settings-chat-link" class="settings-chat" hidden><span data-i18n="Apri la chat di Codex Hub">Open the Codex Hub chat</span></a>
+      </div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
