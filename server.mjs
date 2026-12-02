@@ -9,11 +9,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { detectCodex, listChats, withCodexProjects } from './codex.mjs';
+import { createUpdateChecker } from './updates.mjs';
 import { folderName } from './public/project-name.mjs';
 import { translate } from './public/i18n.mjs';
 import { themes, validTheme } from './public/themes.mjs';
 
 const exec = promisify(execFile);
+const { version } = JSON.parse(await readFile(new URL('./version.json', import.meta.url), 'utf8'));
+const checkForUpdate = createUpdateChecker(version);
 const stateFile = process.env.CODEX_HUB_STATE ||
   path.join(process.env.LOCALAPPDATA, 'Codex Hub', 'catalogo.json');
 const instanceFile = stateFile + '.instance';
@@ -26,7 +29,8 @@ const followWindows = process.argv.includes('--open');
 const token = randomBytes(32).toString('hex');
 const instanceProof = (secret) => createHash('sha256').update(secret).digest('hex');
 const buildHash = createHash('sha256');
-for (const source of ['./server.mjs', './codex.mjs', './public/project-name.mjs', './public/i18n.mjs', './public/themes.mjs']) {
+for (const source of ['./server.mjs', './codex.mjs', './updates.mjs', './version.json',
+  './public/project-name.mjs', './public/i18n.mjs', './public/themes.mjs']) {
   buildHash.update(await readFile(new URL(source, import.meta.url))).update('\0');
 }
 const build = buildHash.digest('hex');
@@ -520,10 +524,22 @@ async function api(url, req) {
   const route = url.pathname;
   if (req.method === 'GET') {
     if (route === '/api/catalog') return catalog();
+    if (route === '/api/update') return { version: (await checkForUpdate())?.version ?? null };
     if (route === '/api/git') return gitInfo(await projectById(url.searchParams.get('id')));
   }
   if (req.method === 'POST') {
     const input = await body(req);
+    if (route === '/api/download-update') {
+      const update = await checkForUpdate();
+      if (!update || update.version !== input.version) throw new RequestError('Aggiornamento non disponibile.', 404);
+      try {
+        await exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+          "$ErrorActionPreference = 'Stop'; Start-Process -FilePath $env:CODEX_HUB_UPDATE_URL"], {
+          env: { ...process.env, CODEX_HUB_UPDATE_URL: update.url }, windowsHide: true, timeout: 5000,
+        });
+      } catch { throw new RequestError('Impossibile aprire il download su GitHub.', 502); }
+      return { ok: true };
+    }
     if (route === '/api/create-project') return createProject(input);
     if (route === '/api/rename-project') return renameProject(input);
     if (route === '/api/delete-project') return deleteProject(input);

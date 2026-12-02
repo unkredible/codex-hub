@@ -30,6 +30,7 @@ In the desktop window, drag an empty area of the header to move it. Double-click
 - Change a project's status inline. Codex Hub assigns a color to registered Codex projects and uses a palette icon for Portfolio. Codex displays the changes when its sidebar rereads the project list.
 - Rename a project from its row. **Delete from disk** is in the project details and requires typing the exact folder name. Deletion is permanent.
 - In **Settings**, choose **English** or **Italiano**. Pick one of seven color swatches to change the gradient, highlights, and app icon, then choose Light or Dark. Preferences save automatically. A projects folder change asks for confirmation because it can reconnect projects and chats.
+- Codex Hub checks GitHub Releases at startup and once an hour while open. When a newer stable release includes a Windows installer, **Download installer** opens that file in your browser.
 
 The library stays on this computer. Codex Hub serves the interface on loopback and stores preferences under `%LOCALAPPDATA%\Codex Hub`. The app uses the local Codex catalog and does not include Codex itself. The icon artwork was generated for this app.
 

@@ -1,4 +1,8 @@
 const english = {
+  'Versione {version} disponibile': 'Version {version} available',
+  'Scarica installer': 'Download installer',
+  'Aggiornamento non disponibile.': 'The update is unavailable.',
+  'Impossibile aprire il download su GitHub.': 'Could not open the download on GitHub.',
   'Configura Codex Hub': 'Set up Codex Hub',
   'Scegli la cartella che contiene i tuoi progetti.': 'Choose the folder that contains your projects.',
   'Scegli la cartella dei progetti': 'Choose the projects folder',

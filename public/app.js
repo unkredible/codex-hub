@@ -48,6 +48,9 @@ let toastTimer;
 let rootPreview;
 let managedProject;
 let settingsRevision = 0;
+let updateVersion;
+const updateNotice = get('update-notice');
+const downloadUpdate = get('download-update');
 const settingsForm = get('settings-form');
 const themeInputs = new Map(Object.entries(themes).map(([id, [label]]) => {
   const input = el('input');
@@ -79,7 +82,32 @@ function renderLanguage() {
     swatch.title = t(label);
     input.setAttribute('aria-label', t(label));
   }
+  renderUpdate();
 }
+
+function renderUpdate() {
+  updateNotice.hidden = !updateVersion;
+  get('update-message').textContent = updateVersion
+    ? t('Versione {version} disponibile', { version: updateVersion })
+    : '';
+}
+
+async function refreshUpdate() {
+  try {
+    updateVersion = (await api('/api/update')).version;
+    renderUpdate();
+  } catch { /* The library remains usable if an update check is unavailable. */ }
+}
+
+downloadUpdate.addEventListener('click', async () => {
+  downloadUpdate.disabled = true;
+  try {
+    await api('/api/download-update', { version: updateVersion });
+  } catch (error) {
+    toast(error.message, true);
+    refreshUpdate();
+  } finally { downloadUpdate.disabled = false; }
+});
 
 function renderTheme() {
   const theme = validTheme(data.theme) ? data.theme : 'orange';
@@ -814,6 +842,8 @@ try {
   data = await api('/api/catalog');
   loaded = true;
   render();
+  refreshUpdate();
+  setInterval(refreshUpdate, 60 * 60 * 1000);
   if (data.needsSetup) {
     const detection = get('setup-codex');
     detection.classList.toggle('detected', data.codexAvailable);

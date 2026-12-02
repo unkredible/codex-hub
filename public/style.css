@@ -213,6 +213,9 @@ kbd { font: 10px var(--mono); border: 1px solid var(--line); background: var(--f
 .location { display: flex; align-items: center; gap: 6px; max-width: 100%; background: #fff3e219; border: 1px solid #fff3e233; padding: 4px 8px; min-width: 0; border-radius: 999px; color: var(--light); font: 11px var(--mono); }
 .location span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .location:hover { background: #fff3e232; }
+.update-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px; grid-column: 1 / -1; margin-top: 10px; padding-top: 9px; border-top: 1px solid #fff3e23d; }
+.update-notice p { font-size: 12px; font-weight: 650; }
+.update-notice .button { min-height: 31px; padding: 5px 10px; font-size: 11px; }
 
 .catalog-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(325px, 1fr); min-height: 0; gap: 11px; }
 .panel { background: var(--panel); border: 1px solid var(--panel-edge); border-radius: var(--panel-radius); }

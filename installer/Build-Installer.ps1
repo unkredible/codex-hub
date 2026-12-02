@@ -38,7 +38,9 @@ function Copy-ZipEntry($archive, [string]$name, [string]$destination) {
 }
 
 try {
-    Copy-Item -LiteralPath (Join-Path $repo 'server.mjs'),(Join-Path $repo 'codex.mjs'),(Join-Path $repo 'public') -Destination $stage -Recurse
+    Copy-Item -LiteralPath (Join-Path $repo 'server.mjs'),(Join-Path $repo 'codex.mjs'),(Join-Path $repo 'updates.mjs'),(Join-Path $repo 'public') -Destination $stage -Recurse
+    Copy-Item -LiteralPath (Join-Path $repo 'LICENSE') -Destination $stage
+    Set-Content -LiteralPath (Join-Path $stage 'version.json') -Encoding ascii -Value (@{ version = $Version } | ConvertTo-Json -Compress)
     $runtime = Join-Path $stage 'runtime'
     $desktopRuntime = Join-Path $stage 'desktop\runtime'
     New-Item -ItemType Directory -Path $runtime | Out-Null
