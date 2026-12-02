@@ -92,7 +92,8 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; overflow: hidden; color: var(--text); background: var(--canvas); }
+body { margin: 0; overflow: hidden; color: var(--text); background: var(--canvas); user-select: none; }
+input, textarea { user-select: text; }
 button, input, select { font: inherit; }
 .top { -webkit-app-region: drag; app-region: drag; }
 .top button { -webkit-app-region: no-drag; app-region: no-drag; }

@@ -70,6 +70,7 @@ sealed class HubWindow : Form
             await web.EnsureCoreWebView2Async(environment);
             var browser = web.CoreWebView2;
             browser.Settings.IsNonClientRegionSupportEnabled = true;
+            browser.Settings.IsZoomControlEnabled = false;
             browser.Settings.AreHostObjectsAllowed = false;
             browser.WebMessageReceived += UpdateIcon;
             browser.NavigationStarting += delegate(object sender, CoreWebView2NavigationStartingEventArgs e)
