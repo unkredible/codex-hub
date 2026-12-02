@@ -100,6 +100,25 @@
       </div>
     </form>
   </dialog>
+  <dialog id="folder-dialog" aria-labelledby="folder-title">
+    <div class="dialog-title">
+      <h2 id="folder-title" data-i18n="Scegli la cartella dei progetti">Choose the projects folder</h2>
+      <button id="close-folder" type="button" class="icon-button" data-i18n-aria-label="Chiudi selezione cartella" aria-label="Close folder picker"></button>
+    </div>
+    <form id="folder-navigation">
+      <label class="sr-only" for="folder-path" data-i18n="Percorso">Path</label>
+      <div class="folder-picker">
+        <input id="folder-path" type="text" spellcheck="false">
+        <button type="submit" class="button secondary" data-i18n="Vai alla cartella">Go</button>
+      </div>
+    </form>
+    <button id="folder-parent" type="button" class="button secondary" data-i18n="Cartella superiore">Parent folder</button>
+    <ul id="folder-list" aria-label="Folders" data-i18n-aria-label="Cartelle"></ul>
+    <p id="folder-error" class="error" role="alert"></p>
+    <div class="dialog-actions">
+      <button id="select-folder" type="button" class="button primary" disabled data-i18n="Usa questa cartella">Use this folder</button>
+    </div>
+  </dialog>
   <dialog id="create-project-dialog" aria-labelledby="create-project-title" aria-describedby="create-project-root">
     <form id="create-project-form">
       <div class="dialog-title">

@@ -441,29 +441,76 @@ function openSettings() {
   dialog.showModal();
 }
 
-async function browseFolder(button, field, errorLabel) {
-  errorLabel.textContent = '';
-  button.disabled = true;
+
+const folderDialog = get('folder-dialog');
+const folderPath = get('folder-path');
+const folderParent = get('folder-parent');
+const folderList = get('folder-list');
+const folderError = get('folder-error');
+const selectFolder = get('select-folder');
+let folderSelection;
+let chooseFolder;
+let folderRequest = 0;
+
+async function showFolder(path) {
+  const request = ++folderRequest;
+  folderSelection = null;
+  selectFolder.disabled = folderParent.disabled = true;
+  folderList.replaceChildren();
+  folderError.textContent = '';
   try {
-    const result = await api('/api/choose-folder', {});
-    if (!result.path) return false;
-    field.value = result.path;
-    return true;
+    const result = await api('/api/browse-folders', { path });
+    if (request !== folderRequest || !folderDialog.open) return;
+    folderSelection = result;
+    folderPath.value = result.folder;
+    selectFolder.disabled = false;
+    folderParent.disabled = !result.parent;
+    folderList.replaceChildren(...result.folders.map((folder) =>
+      el('li', '', button(folder.name, '', () => showFolder(folder.path), 'folder'))));
+    if (!result.folders.length) folderList.append(el('li', 'muted', t('Nessuna sottocartella')));
   } catch (error) {
-    errorLabel.textContent = error.message;
-    field.focus();
-    return false;
-  } finally {
-    button.disabled = false;
+    if (request === folderRequest) folderError.textContent = error.message;
   }
 }
+
+function browseFolder(field, afterSelect) {
+  folderPath.value = field.value.trim();
+  chooseFolder = (path) => {
+    field.value = path;
+    afterSelect?.();
+  };
+  folderDialog.showModal();
+  showFolder(folderPath.value);
+}
+
+const closeFolder = get('close-folder');
+closeFolder.append(icon('close'));
+closeFolder.addEventListener('click', () => folderDialog.close());
+folderDialog.addEventListener('close', () => {
+  if (folderDialog.open) return;
+  folderRequest++;
+  chooseFolder = null;
+});
+folderPath.addEventListener('input', () => {
+  selectFolder.disabled = folderPath.value.trim() !== folderSelection?.folder;
+});
+get('folder-navigation').addEventListener('submit', (event) => {
+  event.preventDefault();
+  showFolder(folderPath.value.trim());
+});
+folderParent.addEventListener('click', () => showFolder(folderSelection?.parent));
+selectFolder.addEventListener('click', () => {
+  if (!folderSelection) return;
+  chooseFolder?.(folderSelection.folder);
+  folderDialog.close();
+});
 
 const setupRoot = get('setup-root');
 const setupError = get('setup-error');
 const browseSetup = get('browse-setup-root');
 const completeSetup = get('complete-setup');
 
-browseSetup.addEventListener('click', () => browseFolder(browseSetup, setupRoot, setupError));
+browseSetup.addEventListener('click', () => browseFolder(setupRoot));
 setupDialog.addEventListener('cancel', (event) => event.preventDefault());
 get('setup-form').addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -655,9 +702,7 @@ function saveSettings(change, restore) {
 const rootInput = get('root-input');
 const confirmRoot = get('confirm-root');
 const browseSettings = get('browse-settings-root');
-browseSettings.addEventListener('click', async () => {
-  if (await browseFolder(browseSettings, rootInput, get('settings-error'))) previewRoot();
-});
+browseSettings.addEventListener('click', () => browseFolder(rootInput, previewRoot));
 
 async function previewRoot() {
   const root = rootInput.value.trim();
@@ -730,7 +775,7 @@ query.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') list.querySelector('.project')?.click();
 });
 document.addEventListener('keydown', (event) => {
-  if (setupDialog.open || dialog.open || createDialog.open || manageDialog.open) return;
+  if (folderDialog.open || setupDialog.open || dialog.open || createDialog.open || manageDialog.open) return;
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault();
     closeDetail();

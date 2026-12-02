@@ -318,6 +318,14 @@ dialog input[type=text] { margin-top: 7px; width: 100%; }
 .setup-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; border-top: 1px solid var(--line); margin-top: 20px; padding-top: 14px; }
 #setup-codex { color: var(--muted); font-size: 12px; }
 #setup-codex.detected { color: var(--green); }
+#folder-parent { margin-top: 12px; }
+body:has(#folder-dialog[open]) :is(#setup-dialog, #settings-dialog)::backdrop { background: transparent; }
+#folder-list { list-style: none; padding: 0; max-height: min(36vh, 300px); overflow: auto; margin: 12px 0 0; border-top: 1px solid var(--line); }
+#folder-list li { border-bottom: 1px solid var(--line); }
+#folder-list button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px; text-align: left; background: transparent; border: 0; overflow-wrap: anywhere; }
+#folder-list button:hover { background: var(--hover); }
+#folder-list button:focus-visible { outline-offset: -2px; }
+#folder-list .muted { padding: 9px; }
 #settings-dialog { width: min(94vw, 510px); padding: clamp(16px, 4vw, 28px); }
 #settings-dialog .dialog-title { margin-bottom: 24px; }
 .settings-section { border-top: 1px solid var(--line); padding-block: 15px 3px; }

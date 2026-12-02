@@ -4,6 +4,7 @@ import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -99,29 +100,15 @@ async function resolveRoot(input) {
   throw new RequestError('La cartella non è accessibile.');
 }
 
-async function chooseProjectsFolder() {
-  const command = [
-    'Add-Type -AssemblyName System.Windows.Forms',
-    '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
-    '$picker = New-Object System.Windows.Forms.FolderBrowserDialog',
-    '$owner = New-Object System.Windows.Forms.Form',
-    '$owner.TopMost = $true',
-    'if (Test-Path -LiteralPath $env:CODEX_HUB_PICKER_ROOT -PathType Container) { $picker.SelectedPath = $env:CODEX_HUB_PICKER_ROOT }',
-    '$picker.Description = $env:CODEX_HUB_PICKER_TITLE',
-    'try { if ($picker.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) { $picker.SelectedPath } } finally { $picker.Dispose(); $owner.Dispose() }',
-  ].join('; ');
+async function browseProjectsFolders(input) {
+  const folder = await resolveRoot(input.path || homedir());
   try {
-    const { stdout } = await exec('powershell.exe', ['-NoProfile', '-STA', '-Command', command], {
-      windowsHide: true,
-      env: {
-        ...process.env,
-        CODEX_HUB_PICKER_ROOT: state.root || process.env.USERPROFILE,
-        CODEX_HUB_PICKER_TITLE: translate(state.language, 'Scegli la cartella dei progetti'),
-      },
-    });
-    return { path: stdout.trim() };
+    const folders = (await directories(folder)).map(({ name }) => ({ name, path: path.join(folder, name) }));
+    folders.sort((a, b) => a.name.localeCompare(b.name, state.language ?? 'en', { numeric: true }));
+    const parent = path.dirname(folder);
+    return { folder, parent: parent === folder ? null : parent, folders };
   } catch {
-    throw new RequestError('Selezione cartella non disponibile. Inserisci il percorso a mano.');
+    throw new RequestError('La cartella non è accessibile.');
   }
 }
 
@@ -573,7 +560,7 @@ async function api(url, req) {
       const result = await rootChange(input, state);
       return { changed: result.changed, matches: result.matched.length, total: result.entries.length };
     }
-    if (route === '/api/choose-folder') return chooseProjectsFolder();
+    if (route === '/api/browse-folders') return browseProjectsFolders(input);
     if (route === '/api/settings') {
       const needsSetup = !state.root;
       let rootChanged = false;
