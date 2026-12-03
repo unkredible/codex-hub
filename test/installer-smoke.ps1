@@ -23,13 +23,14 @@ $uninstaller = Join-Path $installRoot 'unins000.exe'
 $silent = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
 $installed = Start-Process -FilePath $installerPath -ArgumentList $silent -WindowStyle Hidden -Wait -PassThru
 if ($installed.ExitCode) { throw "Installer exit code: $($installed.ExitCode)." }
+$launcher = $null
 
 try {
     $versionPath = Join-Path $installRoot 'version.json'
     if ((Get-Content -Raw -LiteralPath $versionPath | ConvertFrom-Json).version -ne $Version) {
         throw 'Unexpected installed version.'
     }
-    Start-Process -FilePath $hub -WindowStyle Hidden
+    $launcher = Start-Process -FilePath $hub -WindowStyle Hidden -PassThru
     $instanceFile = "${env:CODEX_HUB_STATE}.instance"
     $origin = 'http://127.0.0.1:43168'
     $limit = (Get-Date).AddSeconds(30)
@@ -47,6 +48,7 @@ try {
     if (!$initial.needsSetup -or $initial.root -or $initial.codexAvailable) {
         throw 'The first-run setup did not start with an empty library and Codex unavailable.'
     }
+    if (!$launcher.WaitForExit(6000) -or $launcher.ExitCode) { throw 'The launcher failed to finish startup.' }
     $page = Invoke-WebRequest "$origin/" -TimeoutSec 5
     if ($page.Content -notmatch 'id="setup-dialog"') { throw 'The first-run setup interface is missing.' }
     $folders = Invoke-RestMethod "$origin/api/browse-folders" -Method Post -Headers $headers -ContentType 'application/json' `
@@ -69,10 +71,19 @@ try {
         Write-Output 'Verified bundled fonts in the installed app.'
     }
 } finally {
-    Get-Process -Name 'CodexHubWindow','node' -ErrorAction SilentlyContinue |
-        Where-Object { $_.Path -in $native,$runtime } | Stop-Process -ErrorAction SilentlyContinue
+    if ($launcher -and !$launcher.WaitForExit(6000)) {
+        Stop-Process -InputObject $launcher
+        [void]$launcher.WaitForExit(5000)
+    }
+    $appProcesses = Get-Process -Name 'CodexHubWindow','node' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -in $native,$runtime }
+    foreach ($process in $appProcesses) {
+        if (!$process.HasExited) { Stop-Process -InputObject $process -ErrorAction SilentlyContinue }
+        if (!$process.WaitForExit(5000)) { throw "The test process is still running: $($process.ProcessName)." }
+    }
     $removed = Start-Process -FilePath $uninstaller -ArgumentList $silent -WindowStyle Hidden -Wait -PassThru
     if ($removed.ExitCode) { throw "Uninstaller exit code: $($removed.ExitCode)." }
-    if ((Test-Path -LiteralPath $hub) -or !(Test-Path -LiteralPath $marker)) { throw 'Uninstall did not remove the app or preserve the project.' }
+    if (Test-Path -LiteralPath $hub) { throw 'Uninstall left the Hub executable in place.' }
+    if (!(Test-Path -LiteralPath $marker)) { throw 'Uninstall did not preserve the sample project.' }
     Write-Output 'Verified uninstall and project preservation.'
 }
