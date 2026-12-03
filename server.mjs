@@ -3,7 +3,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -226,7 +226,7 @@ async function catalog() {
     delete project.previousPaths;
   }
   return {
-    root, needsSetup: !root, codexAvailable: !!(await detectCodex()),
+    root, version, needsSetup: !root, codexAvailable: !!(await detectCodex()),
     recentDays: state.recentDays ?? 14, language: state.language ?? 'en',
     theme: state.theme ?? 'orange', mode: state.mode ?? 'light', projects, chatState, rootError,
     supportChat: /^codex:\/\/threads\/[0-9a-f-]{36}$/i.test(supportChat) ? supportChat : undefined,
@@ -255,10 +255,28 @@ async function rootChange(input, snapshot) {
   return { root, entries, matched, changed, previous };
 }
 
-async function gitInfo(project) {
+async function findGit(root) {
+  const override = process.env.CODEX_HUB_GIT;
+  const candidates = override ? [override] : (process.env.PATH ?? '').split(path.delimiter)
+    .map((folder) => folder.replace(/^"(.*)"$/, '$1'))
+    .filter((folder) => /^[a-z]:[\\/]/i.test(folder))
+    .map((folder) => path.join(folder, 'git.exe'));
+  for (const candidate of candidates) {
+    if (!/^[a-z]:[\\/]/i.test(candidate) || path.extname(candidate).toLowerCase() !== '.exe') continue;
+    const executable = await realpath(candidate).catch(() => null);
+    if (!executable || !/^[a-z]:[\\/]/i.test(executable) ||
+        path.extname(executable).toLowerCase() !== '.exe' || descends(executable, root)) continue;
+    if ((await stat(executable).catch(() => null))?.isFile()) return executable;
+  }
+  return null;
+}
+
+async function gitInfo(project, root) {
   if (!existsSync(path.join(project.path, '.git'))) return null;
+  const executable = await findGit(root);
+  if (!executable || descends(executable, project.path)) return { error: 'Stato Git non disponibile' };
   try {
-    const { stdout } = await exec(process.env.CODEX_HUB_GIT || 'git.exe', [
+    const { stdout } = await exec(executable, [
       '--no-optional-locks', '-c', 'core.fsmonitor=false', 'status', '--porcelain=v1', '--branch',
     ], {
       cwd: project.path, timeout: 5000, windowsHide: true,
@@ -496,39 +514,91 @@ async function deleteProject(input) {
   const { catalogSaved, codexUpdated } = await enqueueChange(async () => {
     const project = await verifiedProject(input);
     if (input.confirmation !== project.name) throw new RequestError('Digita il nome esatto della cartella per eliminarla.');
+    const root = await resolveRoot(state.root);
+    const entry = { root, id: project.id, folder: project.path };
+    const original = await lstat(entry.folder, { bigint: true });
+    if (!original.isDirectory() || original.isSymbolicLink()) {
+      throw new RequestError('Questa cartella è protetta o si trova fuori dal catalogo.', 403);
+    }
+    const next = structuredClone(state);
+    next.pendingDeletions = [...otherDeletions(next, entry), entry];
+    await saveState(next);
     try {
+      const current = await lstat(entry.folder, { bigint: true });
+      if (!current.isDirectory() || current.isSymbolicLink() ||
+          current.dev !== original.dev || current.ino !== original.ino ||
+          lower(await realpath(entry.folder)) !== lower(entry.folder)) {
+        throw new RequestError('La cartella del progetto è cambiata. Aggiorna il catalogo e riprova.', 409);
+      }
       await rm(project.path, { recursive: true, maxRetries: 2, retryDelay: 150 });
-    } catch {
+    } catch (error) {
+      if (error instanceof RequestError) throw error;
       throw new RequestError('Eliminazione incompleta. Chiudi le app che usano la cartella, aggiorna e riprova.', 409);
     }
-
-    const next = structuredClone(state);
-    const current = catalogFor(next.root, next);
-    delete current.items[project.id];
-    const [saved, codex] = await Promise.allSettled([
-      saveState(next),
-      withCodexProjects(async (projects, call) => {
-        for (const entry of projects.filter((candidate) => hasRoot(candidate, project.path))) {
-          const roots = entry.roots.filter((root) => lower(root.path) !== lower(project.path));
-          if (roots.length) await call('project/update', { projectId: entry.id, roots });
-          else await call('project/delete', { projectId: entry.id });
-        }
-      }),
-    ]);
-    return { catalogSaved: saved.status === 'fulfilled', codexUpdated: codex.status === 'fulfilled' };
+    return finishDeletion(entry);
   });
   return { catalog: await catalog(), catalogSaved, codexUpdated };
+}
+
+async function deletionCanFinish(entry) {
+  if (!entry || typeof entry.root !== 'string' || typeof entry.folder !== 'string' ||
+      !path.isAbsolute(entry.root) || !path.isAbsolute(entry.folder) ||
+      !descends(entry.folder, entry.root) || lower(path.relative(entry.root, entry.folder)) !== entry.id) return false;
+  const parent = path.dirname(entry.folder);
+  const resolvedParent = await realpath(parent).catch(() => null);
+  if (!resolvedParent || lower(resolvedParent) !== lower(parent)) return false;
+  try { await lstat(entry.folder); } catch (error) { return error.code === 'ENOENT'; }
+  return false;
+}
+
+function otherDeletions(snapshot, entry) {
+  return (snapshot.pendingDeletions ?? []).filter((item) => lower(item.folder) !== lower(entry.folder));
+}
+
+async function finishDeletion(entry, codexAvailable = true) {
+  if (!await deletionCanFinish(entry)) return { catalogSaved: false, codexUpdated: false };
+  const next = structuredClone(state);
+  const current = catalogFor(entry.root, next);
+  delete current.items[entry.id];
+  const updateCodex = codexAvailable ? withCodexProjects(async (projects, call) => {
+    for (const project of projects.filter((candidate) => hasRoot(candidate, entry.folder))) {
+      if (!await deletionCanFinish(entry)) throw new Error('Deleted project path is in use again');
+      const roots = project.roots.filter((root) => lower(root.path) !== lower(entry.folder));
+      if (roots.length) await call('project/update', { projectId: project.id, roots });
+      else await call('project/delete', { projectId: project.id });
+    }
+  }) : undefined;
+  const [saved, codex] = await Promise.allSettled([saveState(next), updateCodex]);
+  const result = { catalogSaved: saved.status === 'fulfilled', codexUpdated: codexAvailable && codex.status === 'fulfilled' };
+  if (result.catalogSaved && result.codexUpdated) {
+    try { await saveState({ ...state, pendingDeletions: otherDeletions(state, entry) }); }
+    catch { result.catalogSaved = false; }
+  }
+  return result;
+}
+
+function recoverDeletions(codexAvailable) {
+  return enqueueChange(async () => {
+    for (const entry of state.pendingDeletions ?? []) await finishDeletion(entry, codexAvailable);
+  });
 }
 
 async function api(url, req) {
   const route = url.pathname;
   if (req.method === 'GET') {
     if (route === '/api/catalog') return catalog();
-    if (route === '/api/update') return { version: (await checkForUpdate())?.version ?? null };
-    if (route === '/api/git') return gitInfo(await projectById(url.searchParams.get('id')));
+    if (route === '/api/update') {
+      const update = await checkForUpdate(url.searchParams.get('force') === '1');
+      return { version: update?.version ?? null };
+    }
   }
   if (req.method === 'POST') {
     const input = await body(req);
+    if (route === '/api/git') {
+      if (input.trusted !== true) throw new RequestError('Conferma di fidarti di questo repository Git.', 403);
+      const project = await verifiedProject(input);
+      return gitInfo(project, input.root);
+    }
     if (route === '/api/download-update') {
       const update = await checkForUpdate();
       if (!update || update.version !== input.version) throw new RequestError('Aggiornamento non disponibile.', 404);
@@ -545,6 +615,7 @@ async function api(url, req) {
     if (route === '/api/delete-project') return deleteProject(input);
     if (route === '/api/sync') {
       const executable = await detectCodex(input.force === true);
+      if (state.pendingDeletions?.length) await recoverDeletions(!!executable);
       const [appearanceSync] = await Promise.all([
         executable ? syncCodexAppearance() : { matched: 0, updated: 0, failed: 0 },
         syncChats(input.force === true),
@@ -709,7 +780,7 @@ const server = createServer(async (req, res) => {
 
 function showHub(origin, secret) {
   const url = `${origin}/#${secret}`;
-  console.log(`Codex Hub · ${url}`);
+  console.log(`Codex Hub · ${origin}`);
   if (!followWindows) return;
   const desktop = [
     path.join(hubFolder, 'desktop', 'runtime', 'CodexHubWindow.exe'),
@@ -732,7 +803,7 @@ function showInEdge(url) {
   ].find(existsSync);
   if (!browser) return;
   const app = spawn(browser, [`--app=${url}`], { detached: true, stdio: 'ignore' });
-  app.on('error', () => console.error('Apri l’indirizzo qui sopra in un browser.'));
+  app.on('error', () => console.error('Impossibile aprire Codex Hub in Microsoft Edge.'));
   app.unref();
 }
 

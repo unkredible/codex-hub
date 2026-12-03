@@ -360,6 +360,7 @@ fieldset.settings-row { min-inline-size: 0; border: 0; padding: 0; margin: 0; }
 .days-field input { width: 5em; }
 .settings-folder-label { margin-top: 10px; }
 .settings-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; border-top: 1px solid var(--line); margin-top: 18px; padding-top: 13px; color: var(--muted); font-size: 12px; }
+.settings-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .settings-chat { display: inline-flex; gap: 4px; align-items: center; color: var(--text); }
 .settings-chat:hover { text-decoration: underline; }
 .create-destination { margin-top: 9px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }

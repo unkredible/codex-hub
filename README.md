@@ -28,15 +28,20 @@ In the desktop window, drag an empty area of the header to move it. Double-click
 - **Recent activity** shows active and LTS projects, plus pinned paused projects, with chat activity during the period set in **Settings**. The initial period is 14 days.
 - **Ctrl+K** searches the complete library, including archived projects. **Enter** opens the first result.
 - Change a project's status inline. Codex Hub assigns a color to registered Codex projects and uses a palette icon for Portfolio. Codex displays the changes when its sidebar rereads the project list.
-- Rename a project from its row. **Delete from disk** is in the project details and requires typing the exact folder name. Deletion is permanent.
+- Rename a project from its row. **Delete from disk** is in the project details and requires typing the exact folder name. Deletion is permanent. If the folder was removed but catalog cleanup was interrupted, **Refresh** retries the cleanup.
+- **Check Git status** runs only after you confirm that you trust the repository. Codex Hub looks for Git outside the projects folder.
 - In **Settings**, choose **English** or **Italiano**. Pick one of seven color swatches to change the gradient, highlights, and app icon, then choose Light or Dark. Preferences save automatically. A projects folder change asks for confirmation because it can reconnect projects and chats.
-- Codex Hub checks GitHub Releases at startup and once an hour while open. When a newer stable release includes a Windows installer, **Download installer** opens that file in your browser.
+- Codex Hub checks GitHub Releases at startup and about once an hour while open. **Refresh** checks again immediately. When a newer stable release includes a Windows installer, **Download installer** opens that file in your browser. The installed version appears in **Settings**.
 
 The library stays on this computer. Codex Hub serves the interface on loopback and stores preferences under `%LOCALAPPDATA%\Codex Hub`. The app uses the local Codex catalog and does not include Codex itself. The icon artwork was generated for this app.
 
 ## Build the Windows installer
 
 On x64 Windows, run `installer/Build-Installer.ps1` with the desired version, the path to the Inno Setup 6 compiler (`ISCC.exe`), the [Node.js 24.23.0 x64 ZIP](https://nodejs.org/dist/v24.23.0/node-v24.23.0-win-x64.zip), the [WebView2 SDK package](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4370.26), and an output directory. The script verifies the two dependency archives and builds the setup executable and a SHA-256 checksum file.
+
+Run the integration tests with `node --test test/server.test.mjs`. The Windows workflow runs the same tests for pull requests and pushes to `main`. A manual run on `main` or a version tag also builds and attests the Windows installer and uploads it as a workflow artifact.
+
+For Authenticode signing, pass `-SignTool` with the Windows SDK `signtool.exe` path and `-SigningCertificateThumbprint` with the certificate's thumbprint. The signing identity must be available to the build account. The script signs and verifies the app executables and installer before writing the checksum. The default CI build publishes provenance for its unsigned workflow artifact.
 
 ## Italiano
 

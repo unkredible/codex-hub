@@ -1,4 +1,8 @@
 const english = {
+  'Controlla stato Git': 'Check Git status',
+  'Conferma di fidarti di questo repository Git.': 'Confirm that you trust this Git repository.',
+  'La configurazione del repository può eseguire comandi. Continuare solo se ti fidi di questo repository.': 'Repository configuration can run commands. Continue only if you trust this repository.',
+  'Versione {version}': 'Version {version}',
   'Versione {version} disponibile': 'Version {version} available',
   'Scarica installer': 'Download installer',
   'Aggiornamento non disponibile.': 'The update is unavailable.',

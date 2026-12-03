@@ -1,0 +1,70 @@
+name: Windows checks and installer
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: '24.23.0'
+          package-manager-cache: false
+      - run: node --test test/server.test.mjs
+
+  installer:
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Build Windows x64 installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content -Raw -LiteralPath .\version.json | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw 'The tag and version.json must match.'
+          }
+          $nodeZip = Join-Path $env:RUNNER_TEMP 'node-v24.23.0-win-x64.zip'
+          $webView = Join-Path $env:RUNNER_TEMP 'webview2.nupkg'
+          $innoSetup = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.4.exe'
+          $innoFolder = Join-Path $env:RUNNER_TEMP 'inno-6.7.4'
+          Invoke-WebRequest 'https://nodejs.org/dist/v24.23.0/node-v24.23.0-win-x64.zip' -OutFile $nodeZip -MaximumRetryCount 3
+          Invoke-WebRequest 'https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4370.26/microsoft.web.webview2.1.0.4370.26.nupkg' -OutFile $webView -MaximumRetryCount 3
+          Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe' -OutFile $innoSetup -MaximumRetryCount 3
+          if ((Get-FileHash -LiteralPath $innoSetup).Hash -ne 'A549929319F9120716677C685535CA4671E4B937B5FDC87E2585F32D8EB30E8C') {
+            throw 'The Inno Setup installer does not match the pinned release.'
+          }
+          $installArgs = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', ('/DIR="' + $innoFolder + '"'))
+          $installed = Start-Process -FilePath $innoSetup -ArgumentList $installArgs -Wait -PassThru
+          if ($installed.ExitCode) { throw "Inno Setup installation failed ($($installed.ExitCode))." }
+          & .\installer\Build-Installer.ps1 -Version $version -InnoCompiler (Join-Path $innoFolder 'ISCC.exe') `
+            -NodeArchive $nodeZip -WebViewPackage $webView -OutputDirectory (Join-Path $env:RUNNER_TEMP 'codex-hub-dist')
+      - uses: actions/attest@59d89421af93a897026c735860bf21b6eb4f7b26 # v4.1.0
+        with:
+          subject-path: '${{ runner.temp }}/codex-hub-dist/*.exe'
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: CodexHub-Windows-x64
+          path: '${{ runner.temp }}/codex-hub-dist/*'
+          if-no-files-found: error

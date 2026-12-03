@@ -14,8 +14,10 @@ const createDialog = get('create-project-dialog');
 const manageDialog = get('manage-project-dialog');
 const newProject = get('new-project');
 let token = location.hash.slice(1);
-if (/^[0-9a-f]{64}$/.test(token)) sessionStorage.setItem('hub-token', token);
-else token = sessionStorage.getItem('hub-token') || '';
+if (/^[0-9a-f]{64}$/.test(token)) {
+  sessionStorage.setItem('hub-token', token);
+  history.replaceState(null, '', location.pathname + location.search);
+} else token = sessionStorage.getItem('hub-token') || '';
 
 const glyphs = {
   folder: 'E8B7', recent: 'E823', all: 'E80A', settings: 'E713', sync: 'E72C',
@@ -92,9 +94,9 @@ function renderUpdate() {
     : '';
 }
 
-async function refreshUpdate() {
+async function refreshUpdate(force = false) {
   try {
-    updateVersion = (await api('/api/update')).version;
+    updateVersion = (await api(force ? '/api/update?force=1' : '/api/update')).version;
     renderUpdate();
   } catch { /* The library remains usable if an update check is unavailable. */ }
 }
@@ -388,13 +390,26 @@ function renderDetail(project) {
     el('div', 'detail-heading', el('h2', '', nameOf(project)), el('div', 'detail-tools', folder, pin)),
     el('code', 'detail-path', project.path), actions);
   if (project.git) {
-    const target = el('p', 'git-info', t('Lettura stato Git…'));
+    const target = el('p', 'git-info');
+    target.hidden = true;
+    const control = button(t('Controlla stato Git'), 'button secondary', async () => {
+      if (!confirm(t('La configurazione del repository può eseguire comandi. Continuare solo se ti fidi di questo repository.'))) return;
+      control.disabled = true;
+      target.textContent = t('Lettura stato Git…');
+      target.hidden = false;
+      try {
+        const git = await api('/api/git', { root: data.root, id: project.id, trusted: true });
+        target.replaceChildren(...(git?.branch ? [
+          el('span', '', git.branch), el('span', git.dirty ? 'dirty' : '', git.dirty ? t('Modifiche locali') : t('Nessuna modifica')),
+        ] : [t(git?.error || 'Stato Git non disponibile')]));
+      } catch (error) {
+        target.textContent = error.message;
+      } finally {
+        control.disabled = false;
+      }
+    });
+    actions.append(control);
     info.append(target);
-    api(`/api/git?${new URLSearchParams({ id: project.id })}`).then((git) => {
-      target.replaceChildren(...(git?.branch ? [
-        el('span', '', git.branch), el('span', git.dirty ? 'dirty' : '', git.dirty ? t('Modifiche locali') : t('Nessuna modifica')),
-      ] : [t(git?.error || 'Stato Git non disponibile')]));
-    }).catch(() => { target.textContent = t('Stato Git non disponibile'); });
   }
   info.append(chatSection, settings);
   detail.replaceChildren(info);
@@ -428,6 +443,7 @@ async function patchProject(project, change, message, control) {
 
 async function refresh(force) {
   if (syncing || updating) return;
+  if (force) refreshUpdate(true);
   syncing = true;
   const control = get('sync');
   const revision = settingsRevision;
@@ -464,6 +480,9 @@ function openSettings() {
   chatLink.hidden = !data.supportChat;
   if (data.supportChat) chatLink.href = data.supportChat;
   get('settings-error').textContent = '';
+  const version = get('hub-version');
+  version.hidden = !data.version;
+  version.textContent = data.version ? t('Versione {version}', { version: data.version }) : '';
   renderSettingsStatus();
   invalidatePreview();
   dialog.showModal();
@@ -838,12 +857,12 @@ addEventListener('pageshow', (event) => { if (event.persisted) watchWindow(); })
 watchWindow();
 
 render();
+refreshUpdate();
+setInterval(refreshUpdate, 5 * 60 * 1000);
 try {
   data = await api('/api/catalog');
   loaded = true;
   render();
-  refreshUpdate();
-  setInterval(refreshUpdate, 60 * 60 * 1000);
   if (data.needsSetup) {
     const detection = get('setup-codex');
     detection.classList.toggle('detected', data.codexAvailable);

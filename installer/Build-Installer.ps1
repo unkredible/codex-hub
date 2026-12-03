@@ -3,13 +3,19 @@ param(
     [Parameter(Mandatory)][string]$InnoCompiler,
     [Parameter(Mandatory)][string]$NodeArchive,
     [Parameter(Mandatory)][string]$WebViewPackage,
-    [Parameter(Mandatory)][string]$OutputDirectory
+    [Parameter(Mandatory)][string]$OutputDirectory,
+    [string]$SignTool,
+    [ValidatePattern('^[0-9a-fA-F]{40}$')][string]$SigningCertificateThumbprint
 )
 
 $ErrorActionPreference = 'Stop'
 if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString() -ne 'X64') {
     throw 'Build this Windows x64 installer on an x64 Windows machine.'
 }
+if ([bool]$SignTool -ne [bool]$SigningCertificateThumbprint) {
+    throw 'Provide both SignTool and SigningCertificateThumbprint to sign the installer.'
+}
+if ($SignTool) { $SignTool = (Resolve-Path -LiteralPath $SignTool).Path }
 
 $nodeHash = '7F8CB5585B380E593928948C25F94DEDEA987F5F5A8D51FBBF3B2A1511CC8772'
 $webViewHash = '1C0DACAC84B70109B3FD42F90C53A0BA942ABC3A87590D7A4E0CCD86E4A06CF4'
@@ -35,6 +41,13 @@ function Copy-ZipEntry($archive, [string]$name, [string]$destination) {
     $entry = $archive.GetEntry($name)
     if (!$entry) { throw "Missing dependency file: $name" }
     [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $destination, $true)
+}
+
+function Sign-Executable([string]$Executable) {
+    & $SignTool sign /sha1 $SigningCertificateThumbprint /fd SHA256 /tr 'http://timestamp.digicert.com' /td SHA256 $Executable
+    if ($LASTEXITCODE) { throw "Authenticode signing failed: $Executable" }
+    & $SignTool verify /pa $Executable
+    if ($LASTEXITCODE) { throw "Authenticode verification failed: $Executable" }
 }
 
 try {
@@ -63,10 +76,15 @@ try {
     & $compiler /nologo /target:winexe /codepage:65001 "/out:$launcher" "/win32icon:$icon" `
         /reference:System.Windows.Forms.dll (Join-Path $PSScriptRoot 'Launch-CodexHub.cs')
     if ($LASTEXITCODE) { throw 'Launcher compilation failed.' }
+    if ($SignTool) {
+        Sign-Executable $launcher
+        Sign-Executable (Join-Path $desktopRuntime 'CodexHubWindow.exe')
+    }
 
     & $InnoCompiler "/DAppVersion=$Version" "/DPayload=$stage" "/O$OutputDirectory" (Join-Path $PSScriptRoot 'CodexHub.iss')
     if ($LASTEXITCODE) { throw 'Installer compilation failed.' }
     $installer = Join-Path $OutputDirectory "CodexHub-Setup-$Version-windows-x64.exe"
+    if ($SignTool) { Sign-Executable $installer }
     $hash = (Get-FileHash -LiteralPath $installer).Hash.ToLowerInvariant()
     Set-Content -LiteralPath "$installer.sha256" -Encoding ascii -Value "$hash  $([IO.Path]::GetFileName($installer))"
     Get-Item -LiteralPath $installer, "$installer.sha256"

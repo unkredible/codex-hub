@@ -28,9 +28,9 @@ export function createUpdateChecker(version, fetchRelease = fetch) {
   let latest = null;
   let nextCheck = 0;
   let pending;
-  return function checkForUpdate() {
+  return function checkForUpdate(force = false) {
     if (pending) return pending;
-    if (Date.now() < nextCheck) return Promise.resolve(latest);
+    if (!force && Date.now() < nextCheck) return Promise.resolve(latest);
     const started = Date.now();
     pending = Promise.resolve().then(async () => {
       try {
