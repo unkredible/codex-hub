@@ -33,7 +33,14 @@ In the desktop window, drag an empty area of the header to move it. Double-click
 - In **Settings**, choose **English** or **Italiano**. Pick one of seven color swatches to change the gradient, highlights, and app icon, then choose Light or Dark. Preferences save automatically. A projects folder change asks for confirmation because it can reconnect projects and chats.
 - Codex Hub checks GitHub Releases at startup and about once an hour while open. **Refresh** checks again immediately. When a newer stable release includes a Windows installer, **Download installer** opens that file in your browser. The installed version appears in **Settings**.
 
-The library stays on this computer. Codex Hub serves the interface on loopback and stores preferences under `%LOCALAPPDATA%\Codex Hub`. The app uses the local Codex catalog and does not include Codex itself. The icon artwork was generated for this app.
+## Privacy and network connections
+
+- **Local data.** The app serves its interface on `127.0.0.1` and stores preferences and project settings under `%LOCALAPPDATA%\Codex Hub`. It reads project folders and chat metadata through the local Codex integration. Codex Hub sends neither project files nor chat data to its update service. If you choose a network folder, Windows accesses it over the network.
+- **Updates.** The Hub contacts the GitHub Releases API for this repository. The request uses a generic app user agent and contains no library data. GitHub receives the connection's IP address. If you choose to download an update, the Hub opens the release asset in your browser.
+- **Fonts.** DM Sans, Geist, and IBM Plex Mono ship with the Hub from version 0.1.4, along with their [SIL Open Font Licenses](public/fonts). Version 0.1.3 and earlier fetch fonts from Google Fonts. Codex Hub has no analytics tracking code.
+- **Codex.** Opening a chat hands it off to the separate Codex app, which handles the conversation and applies its own privacy settings.
+
+See the [security policy](SECURITY.md) for private vulnerability reporting. The icon artwork was generated for this app.
 
 ## Build the Windows installer
 

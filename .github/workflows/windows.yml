@@ -60,6 +60,31 @@ jobs:
           if ($installed.ExitCode) { throw "Inno Setup installation failed ($($installed.ExitCode))." }
           & .\installer\Build-Installer.ps1 -Version $version -InnoCompiler (Join-Path $innoFolder 'ISCC.exe') `
             -NodeArchive $nodeZip -WebViewPackage $webView -OutputDirectory (Join-Path $env:RUNNER_TEMP 'codex-hub-dist')
+      - name: Smoke-test the public installer
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $api = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/latest"
+          $release = Invoke-RestMethod $api -Headers @{ Authorization = "Bearer $env:GITHUB_TOKEN" }
+          if ($release.tag_name -notmatch '^v(\d+\.\d+\.\d+)$') { throw 'Unexpected public version tag.' }
+          $version = $Matches[1]
+          $name = "CodexHub-Setup-$version-windows-x64.exe"
+          $download = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$($release.tag_name)/$name"
+          $asset = $release.assets | Where-Object { $_.name -eq $name -and $_.browser_download_url -eq $download }
+          if (!$asset -or $asset.digest -notmatch '^sha256:[0-9a-f]{64}$') { throw 'Missing checksummed installer.' }
+          $installer = Join-Path $env:RUNNER_TEMP $name
+          Invoke-WebRequest $download -OutFile $installer -MaximumRetryCount 3
+          if (('sha256:' + (Get-FileHash -LiteralPath $installer).Hash) -ne $asset.digest) { throw 'Public installer checksum mismatch.' }
+          & .\test\installer-smoke.ps1 -Installer $installer -Version $version
+      - name: Smoke-test the new installer
+        shell: pwsh
+        run: |
+          $version = (Get-Content -Raw -LiteralPath .\version.json | ConvertFrom-Json).version
+          $installer = Join-Path $env:RUNNER_TEMP "codex-hub-dist\CodexHub-Setup-$version-windows-x64.exe"
+          & .\test\installer-smoke.ps1 -Installer $installer -Version $version
       - uses: actions/attest@59d89421af93a897026c735860bf21b6eb4f7b26 # v4.1.0
         with:
           subject-path: '${{ runner.temp }}/codex-hub-dist/*.exe'

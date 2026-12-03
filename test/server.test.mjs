@@ -93,6 +93,24 @@ test('local HTTP API protects project actions and requires explicit Git trust', 
   assert.equal((await stat(hub.folder)).isDirectory(), true);
 });
 
+test('all bundled fonts are served locally with external fonts blocked', { timeout: 30000 }, async (t) => {
+  const hub = await hubFixture(t);
+  const request = await hub.start();
+  const css = await request('/style.css');
+  assert.match(css.headers.get('content-security-policy'), /(?:^|; )font-src 'self';/);
+  assert.match(await css.text(), /@import url\('\/fonts\/fonts\.css'\)/);
+  const fonts = await (await request('/fonts/fonts.css')).text();
+  const urls = [...fonts.matchAll(/url\(([^)]+)\)/g)].map(([, url]) => url);
+  assert.ok(urls.length > 0);
+  for (const url of new Set(urls)) {
+    assert.match(url, /^\/fonts\/[a-z0-9-]+\.woff2$/);
+    const response = await request(url);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'font/woff2');
+    assert.equal(Buffer.from(await response.arrayBuffer()).toString('ascii', 0, 4), 'wOF2');
+  }
+});
+
 test('rename keeps the updated folder and Codex root in sync', { timeout: 30000 }, async (t) => {
   const hub = await hubFixture(t);
   const request = await hub.start();

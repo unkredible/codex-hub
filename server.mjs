@@ -711,12 +711,18 @@ async function api(url, req) {
 const staticFiles = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
+  ['/fonts/fonts.css', ['fonts/fonts.css', 'text/css; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/i18n.mjs', ['i18n.mjs', 'text/javascript; charset=utf-8']],
   ['/themes.mjs', ['themes.mjs', 'text/javascript; charset=utf-8']],
   ['/project-name.mjs', ['project-name.mjs', 'text/javascript; charset=utf-8']],
   ...Object.keys(themes).map((theme) => [`/icons/${theme}.png`, [`icons/${theme}.png`, 'image/png']]),
 ]);
+for (const font of await readdir(path.join(staticDir, 'fonts'), { withFileTypes: true })) {
+  if (font.isFile() && /^[a-z0-9-]+\.woff2$/.test(font.name)) {
+    staticFiles.set(`/fonts/${font.name}`, [`fonts/${font.name}`, 'font/woff2']);
+  }
+}
 
 function json(res, status, value) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -751,7 +757,7 @@ const server = createServer(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
-  res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+  res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
   const base = `http://${host}:${server.address().port}`;
   if (req.headers.host !== new URL(base).host ||
       (req.headers.origin && req.headers.origin !== base)) return requestFailure(res, 403, 'Accesso negato.');
