@@ -734,11 +734,14 @@ function requestFailure(res, status, message) {
 }
 
 let openWindows = 0;
+const desktopWindows = new Set();
 let shutdownTimer;
 
 function closeWhenIdle(waitMs) {
   clearTimeout(shutdownTimer);
-  if (openWindows === 0) shutdownTimer = setTimeout(() => server.close(), waitMs);
+  if (openWindows === 0 && desktopWindows.size === 0) {
+    shutdownTimer = setTimeout(() => server.close(), waitMs);
+  }
 }
 
 function watchWindow(res) {
@@ -794,8 +797,15 @@ function showHub(origin, secret) {
   ].find(existsSync);
   if (desktop) {
     const app = spawn(desktop, [url], { detached: true, stdio: 'ignore' });
-    app.on('error', () => showInEdge(url));
-    app.on('exit', (code) => { if (code) showInEdge(url); });
+    if (server.listening) {
+      desktopWindows.add(app);
+      clearTimeout(shutdownTimer);
+    }
+    app.once('error', () => showInEdge(url));
+    app.once('exit', (code) => { if (code) showInEdge(url); });
+    app.once('close', (code) => {
+      if (desktopWindows.delete(app)) closeWhenIdle(code === 0 ? 5000 : 60000);
+    });
     app.unref();
     return;
   }

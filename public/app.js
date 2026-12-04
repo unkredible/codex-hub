@@ -164,7 +164,9 @@ async function api(url, payload) {
     headers['Content-Type'] = 'application/json';
     options.body = JSON.stringify(payload);
   }
-  const response = await fetch(url, options);
+  let response;
+  try { response = await fetch(url, options); }
+  catch { throw new Error(t('Connessione all’Hub interrotta. Riapri Codex Hub dal launcher.')); }
   const result = await response.json();
   if (!response.ok) throw new Error(result.error);
   return result;
