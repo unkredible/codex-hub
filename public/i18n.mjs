@@ -1,4 +1,8 @@
 const english = {
+  'La cartella esiste già. Verrà usata con tutti i suoi file.': 'This folder already exists. Its files will be kept.',
+  'Usa cartella e apri in Codex': 'Use folder and open in Codex',
+  'Cartella esistente usata. Apertura in Codex.': 'Existing folder reused. Opening in Codex.',
+  'Cartella esistente usata. Aprila in Codex da «Nuova chat».': 'Existing folder reused. Select New chat to open it in Codex.',
   'Connessione all’Hub interrotta. Riapri Codex Hub dal launcher.': 'Connection to the Hub was lost. Reopen Codex Hub from the launcher.',
   'Controlla stato Git': 'Check Git status',
   'Conferma di fidarti di questo repository Git.': 'Confirm that you trust this Git repository.',

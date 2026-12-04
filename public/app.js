@@ -580,16 +580,24 @@ get('setup-form').addEventListener('submit', async (event) => {
 });
 
 newProject.prepend(icon('plus'));
+function renderCreateDestination(value) {
+  const name = folderName(value);
+  const existing = data.projects.find((project) => project.id === name);
+  get('create-folder-name').textContent = existing?.name ?? name;
+  get('reuse-project-notice').hidden = !existing;
+  get('create-project').textContent = t(existing ? 'Usa cartella e apri in Codex' : 'Crea e apri in Codex');
+}
+
 newProject.addEventListener('click', () => {
   get('project-name').value = '';
   get('create-project-root').textContent = data.root.endsWith('\\') ? data.root : data.root + '\\';
-  get('create-folder-name').textContent = '';
+  renderCreateDestination('');
   get('create-project-error').textContent = '';
   createDialog.showModal();
 });
 
 get('project-name').addEventListener('input', (event) => {
-  get('create-folder-name').textContent = folderName(event.target.value);
+  renderCreateDestination(event.target.value);
 });
 
 const createControl = get('create-project');
@@ -620,8 +628,9 @@ get('create-project-form').addEventListener('submit', async (event) => {
     lastRow = list.querySelector('[aria-pressed=true]');
     if (mobile.matches) detail.focus();
     else lastRow?.focus();
-    let message = result.chatLaunched ? t('Progetto creato. Apertura in Codex.')
-      : t('Cartella creata. Usa «Nuova chat» per aprirla in Codex.');
+    let message = result.chatLaunched
+      ? t(result.reusedFolder ? 'Cartella esistente usata. Apertura in Codex.' : 'Progetto creato. Apertura in Codex.')
+      : t(result.reusedFolder ? 'Cartella esistente usata. Aprila in Codex da «Nuova chat».' : 'Cartella creata. Usa «Nuova chat» per aprirla in Codex.');
     if (result.appearanceSync?.failed) message += ' ' + t('Icona da sincronizzare con Aggiorna.');
     toast(message, !result.chatLaunched || !!result.appearanceSync?.failed);
   } catch (error) {

@@ -332,51 +332,72 @@ async function checkFolderFree(parent, name, except) {
   }
 }
 
+async function findExistingProjectFolder(root, name) {
+  const entries = (await readdir(root)).filter((entry) => lower(entry) === lower(name));
+  if (!entries.length) return null;
+  if (entries.length === 1) {
+    const folder = path.join(root, entries[0]);
+    const info = await lstat(folder);
+    if (info.isDirectory() && !info.isSymbolicLink()) return checkedProjectFolder(folder, folder, root);
+  }
+  throw new RequestError('Esiste già un elemento con questo nome nella cartella di destinazione.', 409);
+}
+
 async function createProject(input) {
   const name = validFolderName(input.name);
-  const folder = await enqueueChange(async () => {
+  const { folder, reusedFolder } = await enqueueChange(async () => {
     checkCatalogRoot(input);
     const root = await resolveRoot(state.root);
     const destination = path.join(root, name);
     try {
-      await checkFolderFree(root, name);
+      const existing = await findExistingProjectFolder(root, name);
+      if (existing) return { folder: existing, reusedFolder: true };
       await mkdir(destination);
     } catch (error) {
       if (error instanceof RequestError) throw error;
-      if (error.code === 'EEXIST') throw new RequestError('Esiste già un elemento con questo nome nella cartella principale.', 409);
+      if (error.code === 'EEXIST') {
+        const existing = await findExistingProjectFolder(root, name);
+        if (existing) return { folder: existing, reusedFolder: true };
+        throw new RequestError('Esiste già un elemento con questo nome nella cartella principale.', 409);
+      }
       if (error.code === 'EACCES' || error.code === 'EPERM') {
         throw new RequestError('Impossibile creare la cartella nella posizione configurata.', 403);
       }
       throw error;
     }
-    return destination;
+    return { folder: destination, reusedFolder: false };
   });
 
   const appearanceSync = await syncCodexAppearance(folder, true);
   const uri = `codex://new?${new URLSearchParams({ path: folder })}`;
-  let chatLaunched = true;
-  try {
-    await exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-      "$ErrorActionPreference = 'Stop'; Start-Process -FilePath $env:CODEX_HUB_CHAT_URI"], {
-      env: { ...process.env, CODEX_HUB_CHAT_URI: uri }, timeout: 8000, windowsHide: true,
-    });
-  } catch {
-    chatLaunched = false;
+  let chatLaunched = false;
+  if (await detectCodex()) {
+    try {
+      await exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+        "$ErrorActionPreference = 'Stop'; Start-Process -FilePath $env:CODEX_HUB_CHAT_URI"], {
+        env: { ...process.env, CODEX_HUB_CHAT_URI: uri }, timeout: 8000, windowsHide: true,
+      });
+      chatLaunched = true;
+    } catch { /* The project is still available in the catalog. */ }
   }
-  return { catalog: await catalog(), id: lower(name), chatLaunched, appearanceSync };
+  return { catalog: await catalog(), id: lower(name), reusedFolder, chatLaunched, appearanceSync };
+}
+
+async function checkedProjectFolder(candidate, expected, root) {
+  const folder = await realpath(candidate);
+  const sensitiveLocations = [hubFolder, path.resolve(path.dirname(stateFile))];
+  if (!descends(folder, root) || lower(folder) !== lower(expected) ||
+      sensitiveLocations.some((location) => lower(location) === lower(folder) || descends(location, folder))) {
+    throw new RequestError('Questa cartella è protetta o si trova fuori dal catalogo.', 403);
+  }
+  return folder;
 }
 
 async function verifiedProject(input) {
   checkCatalogRoot(input);
   const project = await projectById(input.id);
   const root = await resolveRoot(state.root);
-  const expected = path.join(root, project.relative);
-  const folder = await realpath(project.path);
-  const sensitiveLocations = [hubFolder, path.resolve(path.dirname(stateFile))];
-  if (!descends(folder, root) || lower(folder) !== lower(expected) ||
-      sensitiveLocations.some((location) => lower(location) === lower(folder) || descends(location, folder))) {
-    throw new RequestError('Questa cartella è protetta o si trova fuori dal catalogo.', 403);
-  }
+  const folder = await checkedProjectFolder(project.path, path.join(root, project.relative), root);
   return { ...project, path: folder };
 }
 

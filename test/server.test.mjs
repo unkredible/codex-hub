@@ -45,12 +45,13 @@ async function hubFixture(t) {
   await copyFile(codexFixture, path.join(temp, 'app-server'));
   await writeRPC({ projects: [{ id: 'one', name: 'demo', roots: [{ path: folder }, { path: retained }], metadata: {} }] });
 
-  async function start() {
+  async function start({ codexAvailable = true } = {}) {
     child = spawn(process.execPath, [serverFile], {
       cwd: temp,
       windowsHide: true,
       env: { ...process.env, CODEX_HUB_PORT: '0', CODEX_HUB_STATE: stateFile,
-        CODEX_HUB_CODEX: process.execPath, CODEX_HUB_TEST_RPC: rpcFile },
+        CODEX_HUB_CODEX: codexAvailable ? process.execPath : path.join(temp, 'no-codex.exe'),
+        CODEX_HUB_TEST_RPC: rpcFile },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let errors = '';
@@ -109,6 +110,32 @@ test('all bundled fonts are served locally with external fonts blocked', { timeo
     assert.equal(response.headers.get('content-type'), 'font/woff2');
     assert.equal(Buffer.from(await response.arrayBuffer()).toString('ascii', 0, 4), 'wOF2');
   }
+});
+
+test('create reuses a real folder and preserves its files', { timeout: 30000 }, async (t) => {
+  const hub = await hubFixture(t);
+  const folder = path.join(hub.root, 'Sim-Rig');
+  const file = path.join(folder, 'existing.txt');
+  await mkdir(folder);
+  await writeFile(file, 'original content');
+  await writeFile(path.join(hub.root, 'name-in-use'), 'not a directory');
+  const request = await hub.start({ codexAvailable: false });
+  const response = await request('/api/create-project', { root: hub.root, name: 'Sim rig' });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.reusedFolder, true);
+  assert.equal(result.id, 'sim-rig');
+  const matches = result.catalog.projects.filter((project) => project.id === result.id);
+  assert.equal(matches.length, 1);
+  assert.equal(matches[0].path, folder);
+  assert.equal(await readFile(file, 'utf8'), 'original content');
+  const collision = await request('/api/create-project', { root: hub.root, name: 'Name in use' });
+  assert.equal(collision.status, 409);
+  assert.equal(await readFile(path.join(hub.root, 'name-in-use'), 'utf8'), 'not a directory');
+  const created = await request('/api/create-project', { root: hub.root, name: 'New project' });
+  assert.equal(created.status, 200);
+  assert.equal((await created.json()).reusedFolder, false);
+  assert.equal((await stat(path.join(hub.root, 'new-project'))).isDirectory(), true);
 });
 
 test('rename keeps the updated folder and Codex root in sync', { timeout: 30000 }, async (t) => {

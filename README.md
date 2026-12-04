@@ -24,7 +24,7 @@ In the desktop window, drag an empty area of the header to move it. Double-click
 
 ## Everyday use
 
-- **New project** creates a lowercase folder with hyphens in place of spaces and opens a new Codex chat there.
+- **New project** creates a lowercase folder with hyphens in place of spaces and opens a new Codex chat there. If that folder already exists, the Hub shows that it will reuse it and keeps its files.
 - **Recent activity** shows active and LTS projects, plus pinned paused projects, with chat activity during the period set in **Settings**. The initial period is 14 days.
 - **Ctrl+K** searches the complete library, including archived projects. **Enter** opens the first result.
 - Change a project's status inline. Codex Hub assigns a color to registered Codex projects and uses a palette icon for Portfolio. Codex displays the changes when its sidebar rereads the project list.
